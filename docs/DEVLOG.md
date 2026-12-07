@@ -1,5 +1,13 @@
 # Millwright — DEVLOG
 
+## v0.2.0 — M2 millwork craft (2026-12-07)
+
+Twelve hand-crafted millworks now, solver pars 6, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 — strictly increasing from Millwork 4 on — with budgets par+5 throughout. Identities: First Shift (two-stone shared-driver sequencing, quotas 4+3), Long Reach (long train, north stone above the third gear), Three Stones One Clock (Three Mills shell, quotas 5+2+5, binding middle deadline at 9), Millrace Bend (bent race, yard stone needs a placed gear), Four Hands (four-stone snake train, a deadline at turn 6), The Long Grind (four stones, quotas 4+4+5+4), Spare Hands (same skeleton, heavier quotas, bent race), The Roving Gear (zero spare gears — one gear must be taken and carried to the low stone), The Full Mill (twin wheel sluices in series). Millworks 4–5 run no-bite deadlines (budget+1); 6+ stagger them so grinding order is a decision. Deadline-blind punishment verified in scratch (the blind optimum loses `late` on every board M6–M12) — ready to lock into the M4 gates.
+
+**Tests (all green):** smoke 131/131 (par certification + par-path replay + rank S + exact par scores for all 12); bot 110 checks (decision bot clears all 12 at exactly par; greedy, spam, no-input and random-act 0/200 lose on all 12; gear-only/sluice-only solvers fail all 12; pressure-blind eager bot stalls on M3 and on M11 — new gate). Solver seconds per millwork: M12 is the slowest at ~5–15s, M11 ~4–7s, the rest ≤1.4s. The render-check's solver-route assertion was split into one evaluate per millwork because a live in-page solve of M12 alone takes ~15s (the menu demo is unaffected — it replays the precomputed parPath, never solves live).
+
+**Carry-over fixes from the M1 live playtest:** ENGAGE denial split into three named reasons (`nowater` / `nopower` / `nofacing`, each with its own text and SFX); the M1 hint now says ENGAGE targets the millstone cell itself and that the pond stands a third full (it starts at 1 of cap 3); a placed gear's mount readout now says "Gear" instead of "Empty gear mount"; the cursor beam shortened (4 → 1.6 high) so it no longer pierces the millhouse. Camera "auto-orbit" investigated and closed as a misread: the camera is fixed at camBase with trauma-shake offsets only — no orbit code exists.
+
 ## v0.1.0 — M1 core (2026-12-07)
 
 The first millwork of the chain. Three hand-crafted millworks (First Light, Two Channels, Three Mills) with solver-certified pars 6/6/8 and budgets par+5 (11/11/13). One readable verb — route the water — with five tools (GEAR place/take, TURN, SLUICE, ENGAGE, WAIT), named denials, and a deterministic sim in `physics.js` (IDA* solver, pressure + deadline rules defined and unit-tested, locked in the UI as `?` slots for M4).
