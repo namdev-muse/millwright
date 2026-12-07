@@ -197,8 +197,8 @@ body.reduce-flashing h1 { animation: none; }
 }
 .hud-turns.low { color: var(--danger); border-color: var(--danger); animation: turns-pulse 0.9s ease-in-out infinite; }
 @keyframes turns-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-.hud-pond, .hud-pressure, .hud-orders { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.hud-pond-label, .hud-pressure-label, .hud-orders-label { letter-spacing: 0.14em; font-size: 0.8em; }
+.hud-pond, .hud-pressure, .hud-orders, .hud-flood { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.hud-pond-label, .hud-pressure-label, .hud-orders-label, .hud-flood-label { letter-spacing: 0.14em; font-size: 0.8em; }
 .hud-pond-bar {
   display: inline-block; width: 64px; height: 10px; border-radius: 999px;
   border: 2px solid var(--timber); background: rgba(46, 29, 17, 0.85);
@@ -210,8 +210,9 @@ body.reduce-flashing h1 { animation: none; }
   transition: width 0.18s ease;
 }
 #hud-pond-fill.high { background: linear-gradient(90deg, #8a2f1a, #c84a3a); }
-#hud-pond-count, #hud-pressure-count { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cream); }
+#hud-pond-count, #hud-pressure-count, #hud-flood-count { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cream); }
 #hud-pressure-count.stall { color: var(--danger); }
+#hud-flood-count.danger { color: var(--danger); }
 .flour-pip {
   width: 12px; height: 12px; display: inline-block; border-radius: 50%;
   border: 2px solid var(--timber); background: rgba(74, 47, 29, 0.6);

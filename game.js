@@ -77,8 +77,9 @@ const state = {
 };
 const fxCounts = {
   rotate: 0, place: 0, take: 0, sluice: 0, engage: 0, wait: 0,
-  grind: 0, denied: 0, flood: 0, stall: 0, late: 0,
+  grind: 0, denied: 0, flood: 0, stall: 0, late: 0, order: 0,
   clear: 0, fail: 0, restart: 0,
+  sluiceOpen: 0, sluiceShut: 0, disengage: 0,
 };
 let denialMarker = null; // amber X flashed at a denied cell
 let denialMarkerT = 0;
@@ -175,6 +176,7 @@ const SFX = {
   disengage() { tone(330, 0.12, 'triangle', 0.1, 262); },
   wait() { noiseBurst(0.18, 0.07, 1200); tone(262, 0.14, 'sine', 0.05, 220); },
   grind() { noiseBurst(0.25, 0.14, 500); tone(140, 0.22, 'sawtooth', 0.07, 110); noiseBurst(0.2, 0.08, 1800, 0.05); },
+  order() { tone(659, 0.18, 'sine', 0.12); tone(880, 0.24, 'sine', 0.10, null, 0.09); tone(1318, 0.2, 'sine', 0.05, null, 0.16); },
   denied() { tone(120, 0.14, 'square', 0.16, 85); noiseBurst(0.1, 0.12, 350); },
   'denied-nogear'() { noiseBurst(0.14, 0.12, 400); tone(98, 0.14, 'square', 0.1, 75); },
   'denied-clash'() { tone(180, 0.16, 'square', 0.14, 120); noiseBurst(0.12, 0.1, 500); },
@@ -988,11 +990,24 @@ function showPop(text, x, y, cls = 'pop-info') {
   pops.appendChild(el);
   setTimeout(() => el.remove(), 950);
 }
+let toastTimer = null;
+function hideToast() {
+  $('hud-toast').classList.add('hidden');
+  state.toastUntil = 0;
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+}
 function showToast(text, ms = 2600) {
   const t = $('hud-toast');
   t.textContent = text;
   t.classList.remove('hidden');
   state.toastUntil = performance.now() + ms;
+  // Belt and braces (M3, sticky-toast fix): the rAF loop also hides
+  // the toast at expiry, but expiry must not depend on the loop —
+  // a throttled or occluded tab stops rAF and the toast would sit
+  // forever. A wall-clock timer owns the deadline; the loop is the
+  // backup. A new toast replaces the old timer, never stacks one.
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, ms);
   $('sr-status').textContent = text;
 }
 function applyFeel(fb) {
@@ -1052,6 +1067,11 @@ function updateHud() {
   $('hud-pond-count').textContent = `${run.pond}/${POND_CAP}`;
   $('hud-pond-fill').style.width = `${(run.pond / POND_CAP) * 100}%`;
   $('hud-pond-fill').classList.toggle('high', run.pond >= 2 || run.flood > 0);
+  // M3: the flood count lives in the header now, not only in the
+  // wheel cursor readout — three marks and the pit drowns.
+  const floodEl = $('hud-flood-count');
+  floodEl.textContent = `${run.flood}/${FLOOD_LOSS}`;
+  floodEl.classList.toggle('danger', run.flood >= 2);
   const pressEl = $('hud-pressure-count');
   pressEl.textContent = `${run.supply}/${run.demand}`;
   pressEl.classList.toggle('stall', run.demand > run.supply && run.wheelPowered);
@@ -1166,6 +1186,10 @@ function showScreen(name) {
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   const inGame = name === null;
   $('hud').classList.toggle('hidden', !inGame && name !== 'pause');
+  // A toast is gameplay feedback — it never survives a screen
+  // change (M3 sticky-toast fix: the toast lives outside #hud, so
+  // hiding the HUD alone left it painted over menus).
+  hideToast();
 }
 function pushScreen(name) {
   state.screenStack.push(name);
@@ -1299,7 +1323,7 @@ function onRunEnd() {
     recordBest(save, run.board.id, { score: run.score, turns: run.turn, rank, won: true });
     persistSave();
     state.phase = 'complete';
-    $('hud-toast').classList.add('hidden'); state.toastUntil = 0;
+    hideToast();
     $('complete-title').textContent = `${run.board.name} Filled`;
     $('complete-score').textContent = `Score ${run.score}`;
     const p = run.scoreParts;
@@ -1309,10 +1333,14 @@ function onRunEnd() {
     $('btn-next').disabled = run.board.id >= MILLWORKS.length;
     pushScreen('complete');
   } else if (run.phase === 'lost') {
-    fireFx('fail');
+    // The 'late' bundle already fired in doAct (large tier) — it IS
+    // the fail feedback for a missed deadline; firing 'fail' on top
+    // would double a large tier. Flood/stall/budget losses escalate
+    // from their warning bundle into 'fail' here.
+    if (run.failReason !== 'late') fireFx('fail');
     stopMusic(); // the music dies with the millwork
     state.phase = 'gameover';
-    $('hud-toast').classList.add('hidden'); state.toastUntil = 0;
+    hideToast();
     if (run.failReason === 'flood') {
       $('gameover-title').textContent = 'The Pit Flooded';
       $('gameover-detail').textContent = 'The wheel pit overflowed three times and the works drowned. Open the drain sluice before the pond tops out.';
@@ -1343,6 +1371,7 @@ function doAct(tool, x, y) {
   const beforeFlour = run.flour.reduce((a, b) => a + b, 0);
   const beforeFlood = run.flood;
   const beforeStall = run.stall;
+  const beforeDone = run.board.mills.map((m, i) => run.flour[i] >= m.quota);
   const ok = simAct(run, effTool, x, y);
   if (!ok) {
     state.lastDenied = run.deniedReason;
@@ -1382,6 +1411,21 @@ function doAct(tool, x, y) {
     fireFx('stall', { cell: { x: run.board.wheel.x, y: run.board.wheel.y }, pop: 'STALL!', popCls: 'pop-bad' });
     showToast('The wheel stalls — too many stones drawing at once.', 2200);
   }
+  if (run.phase === 'lost' && run.failReason === 'late') {
+    // M3: the 'late' bundle existed in FEEDBACK but nothing ever
+    // fired it — a missed deadline only got the generic 'fail'.
+    // It fires here (large tier); onRunEnd skips 'fail' for late.
+    fireFx('late', { cell: { x: run.board.wheel.x, y: run.board.wheel.y }, pop: 'LATE!', popCls: 'pop-bad' });
+    showToast('An order went late — the millstone missed its deadline. Grind the due stone first.', 2600);
+  }
+  // A mill whose quota completed on this tick gets its own bundle:
+  // the grind burst already fired per sack, but the filled order is
+  // a distinct moment (music lifts, pips fill, sacks pile).
+  run.board.mills.forEach((m, i) => {
+    if (!beforeDone[i] && run.flour[i] >= m.quota) {
+      fireFx('order', { cell: { x: m.x, y: m.y }, pop: 'ORDER FILLED!', popCls: 'pop-good' });
+    }
+  });
   if (run.score > prevScore) {
     const gained = run.score - prevScore;
     if (gained > 0 && ev.ground && ev.ground.length) showPop(`+${gained}`, run.board.mills[ev.ground[0].mill].x, run.board.mills[ev.ground[0].mill].y, 'pop-good');
@@ -1645,10 +1689,9 @@ function animate(now) {
   if (state.run) syncBoardView(state.run, dt);
   updateParticles(flourPool, dt);
   updateParticles(splashPool, dt);
-  // Toast expiry.
+  // Toast expiry (backup to the wall-clock timer in showToast).
   if (state.toastUntil && now > state.toastUntil) {
-    $('hud-toast').classList.add('hidden');
-    state.toastUntil = 0;
+    hideToast();
   }
   // FPS readout.
   fpsSamples.push(1 / Math.max(rawDt, 0.001));

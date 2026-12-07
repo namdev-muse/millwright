@@ -63,7 +63,7 @@
 // deadline-blind / pressure-wasteful) must fail late millworks —
 // proven on synthetic boards in the tests.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const SAVE_KEY = 'millwright-save-v1';
 
 export const TOOLS = ['rotate', 'place', 'take', 'sluice', 'engage', 'wait'];
@@ -1289,6 +1289,7 @@ export const FEEDBACK = {
   disengage: { tier: 'small', trauma: 0.10, hitStop: 0, sfx: 'disengage', particles: 6, flash: 0 },
   wait: { tier: 'small', trauma: 0.10, hitStop: 0, sfx: 'wait', particles: 4, flash: 0 },
   grind: { tier: 'small', trauma: 0.10, hitStop: 0, sfx: 'grind', particles: 12, flash: 0 },
+  order: { tier: 'small', trauma: 0.12, hitStop: 0, sfx: 'order', particles: 14, flash: 0.05 },
   denied: { tier: 'small', trauma: 0.16, hitStop: 0, sfx: 'denied', particles: 6, flash: 0 },
   flood: { tier: 'medium', trauma: 0.40, hitStop: 0.05, sfx: 'flood', particles: 24, flash: 0.12 },
   stall: { tier: 'medium', trauma: 0.36, hitStop: 0.05, sfx: 'stall', particles: 18, flash: 0.10 },
