@@ -205,18 +205,29 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Millwright v0\.1\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Millwright v0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|webgl/i.test(menuText.replace(/needs WebGL/i, '')));
-  check('menu lists 3 millworks (M1)', await page.evaluate(() => window.__mill.millworks().length === 3));
-  check('hook reports version 0.1.0', await page.evaluate(() => window.__mill.version === '0.1.0'));
-  check('hook certifies pars 6/6/8 + budgets 11/11/13', await page.evaluate(() => {
+  check('menu lists 12 millworks (M2)', await page.evaluate(() => window.__mill.millworks().length === 12));
+  check('hook reports version 0.2.0', await page.evaluate(() => window.__mill.version === '0.2.0'));
+  check('hook certifies pars 6/6/8/9/10/11/12/13/14/15/16/17 + budgets 11/11/13/14/15/16/17/18/19/20/21/22', await page.evaluate(() => {
     const bs = window.__mill.millworks();
-    return bs.length === 3
-      && bs.map((b) => b.par).join(',') === '6,6,8'
-      && bs.map((b) => b.budget).join(',') === '11,11,13';
+    return bs.length === 12
+      && bs.map((b) => b.par).join(',') === '6,6,8,9,10,11,12,13,14,15,16,17'
+      && bs.map((b) => b.budget).join(',') === '11,11,13,14,15,16,17,18,19,20,21,22';
   }));
-  check('hook solver routes match par on all 3 millworks', await page.evaluate(() =>
-    [1, 2, 3].every((n) => { const s = window.__mill.solution(n); return s && s.actions === [6, 6, 8][n - 1] && s.path.length === s.actions; })));
+  // Solver routes are checked one millwork per evaluate: the live
+  // solve of M12 takes ~15s, and all 12 in one evaluate would risk
+  // the 30s evaluate timeout.
+  const PARS12 = [6, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+  let solsOk = true;
+  let solsDetail = '';
+  for (let n = 1; n <= 12; n++) {
+    const s = await page.evaluate((id) => window.__mill.solution(id), n);
+    if (!s || s.actions !== PARS12[n - 1] || s.path.length !== s.actions) {
+      solsOk = false; solsDetail = `M${n}: ${JSON.stringify(s && s.actions)}`; break;
+    }
+  }
+  check('hook solver routes match par on all 12 millworks', solsOk, solsDetail);
   const demo1 = await page.evaluate(() => ({ info: window.__mill.info(), demo: window.__mill.state.demo, demoMillwork: window.__mill.state.demoMillwork }));
   check('live demo runs behind the menu (demo on, millwork 1)', demo1.demo === true && demo1.demoMillwork === 1, JSON.stringify(demo1));
   await page.waitForFunction((s) => {
@@ -236,10 +247,10 @@ try {
   await page.click('#btn-millworks', { timeout: 120000 });
   await page.waitForFunction(() => !document.getElementById('millworks').classList.contains('hidden'), null, { timeout: 5000 });
   await page.waitForTimeout(800);
-  check('millwork select shows 3 millwork cards', await page.evaluate(() => document.querySelectorAll('#millwork-grid .level-card').length === 3));
-  check('millwork 1 unlocked, 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('millwork select shows 12 millwork cards', await page.evaluate(() => document.querySelectorAll('#millwork-grid .level-card').length === 12));
+  check('millwork 1 unlocked, 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#millwork-grid .level-card')];
-    return cards.length === 3 && !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
+    return cards.length === 12 && !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
   }));
   await shot(page, 'millworks-1280x720.png');
   await page.click('#btn-millworks-back', { timeout: 120000 });
@@ -342,12 +353,12 @@ try {
   check('cursor readout names the cell state (no oracle)', await page.evaluate(() =>
     /Cursor [A-J]\d+ · (Stone wall|Timber floor|Channel|Headrace|Waterwheel|Spillway|Millstone|Gear|Empty gear mount|Sluice gate)/.test(document.getElementById('hud-cursor').textContent)),
     await page.evaluate(() => document.getElementById('hud-cursor').textContent));
-  const deniedUnpowered = await page.evaluate(() => {
+  const deniedNowater = await page.evaluate(() => {
     window.__mill.act('engage', 5, 4); // millstone with no drive yet
     return { turn: window.__mill.info().turn, toast: document.getElementById('hud-toast').textContent, lastDenied: window.__mill.feel().lastDenied };
   });
   check('engaging an undriven stone is denied with a named reason',
-    deniedUnpowered.turn === 1 && deniedUnpowered.lastDenied === 'unpowered' && /no drive/i.test(deniedUnpowered.toast), JSON.stringify(deniedUnpowered));
+    deniedNowater.turn === 1 && deniedNowater.lastDenied === 'nowater' && /no drive/i.test(deniedNowater.toast), JSON.stringify(deniedNowater));
 
   // Locked chips name their locks. DOM clicks (not pointer clicks):
   // the toast text is what is under test, and the pointer-click
@@ -438,7 +449,7 @@ try {
   await page.waitForFunction(() => !document.getElementById('millworks').classList.contains('hidden'), null, { timeout: 5000 });
   check('?unlock=1 unlocks all millwork cards', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#millwork-grid .level-card')];
-    return cards.length === 3 && cards.every((c) => !c.disabled);
+    return cards.length === 12 && cards.every((c) => !c.disabled);
   }));
   await page.evaluate(() => document.getElementById('btn-millworks-back').click());
 

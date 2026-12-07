@@ -17,34 +17,45 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Millwright ' + VERSION);
-check('version is 0.1.0 (M1 core)', VERSION === '0.1.0', VERSION);
+check('version is 0.2.0 (M2 millwork craft)', VERSION === '0.2.0', VERSION);
 check('save key is millwright-save-v1', SAVE_KEY === 'millwright-save-v1', SAVE_KEY);
 check('tools are rotate+place+take+sluice+engage+wait', TOOLS.join(',') === 'rotate,place,take,sluice,engage,wait', TOOLS.join(','));
 check('pond cap 3, flood loss 3, stall loss 2, max supply 2',
   POND_CAP === 3 && FLOOD_LOSS === 3 && STALL_LOSS === 2 && MAX_SUPPLY === 2);
 
 // --- millwork data sanity -----------------------------------------------------
-check('3 millworks defined (M1)', MILLWORKS.length === 3);
-check('solver pars 6/6/8 (M1 and M2 share par 6 — one mill x4 flour vs two mills x2; the curve is in systems, not par)',
-  MILLWORKS.map((b) => b.parActions).join(',') === '6,6,8',
+check('12 millworks defined (M2)', MILLWORKS.length === 12);
+check('solver pars strictly increasing 6,6,8,9,10,11,12,13,14,15,16,17 (M1/M2 share par 6; M2+ strictly increasing)',
+  MILLWORKS.map((b) => b.parActions).join(',') === '6,6,8,9,10,11,12,13,14,15,16,17',
   MILLWORKS.map((b) => b.parActions).join(','));
-check('budgets are par+5 (11/11/13)',
-  MILLWORKS.map((b) => b.budget).join(',') === '11,11,13',
+check('budgets are par+5 (11,11,13,14,15,16,17,18,19,20,21,22)',
+  MILLWORKS.map((b) => b.budget).join(',') === '11,11,13,14,15,16,17,18,19,20,21,22',
   MILLWORKS.map((b) => b.budget).join(','));
-check('millwork sizes 10x7 / 9x6 / 11x7',
-  MILLWORKS.map((b) => `${b.cols}x${b.rows}`).join(',') === '10x7,9x6,11x7',
+check('millwork sizes 10x7 / 9x6 / 11x7 / 10x7 / 11x7 / 11x7 / 11x8 / 11x8 / 12x8 / 12x9 / 12x8 / 12x8',
+  MILLWORKS.map((b) => `${b.cols}x${b.rows}`).join(',') === '10x7,9x6,11x7,10x7,11x7,11x7,11x8,11x8,12x8,12x9,12x8,12x8',
   MILLWORKS.map((b) => `${b.cols}x${b.rows}`).join(','));
-check('mill counts 1/2/3',
-  MILLWORKS.map((b) => b.mills.length).join(',') === '1,2,3',
+check('mill counts 1/2/3/2/3/3/3/4/4/4/4/4',
+  MILLWORKS.map((b) => b.mills.length).join(',') === '1,2,3,2,3,3,3,4,4,4,4,4',
   MILLWORKS.map((b) => b.mills.length).join(','));
-check('quotas 4 / 2+2 / 2+2+2',
-  MILLWORKS.map((b) => b.mills.map((m) => m.quota).join('+')).join(' | ') === '4 | 2+2 | 2+2+2');
-check('deadlines: M1/M2 one past budget (no bite), M3 staggered 8/10/12',
+check('quotas 4 / 2+2 / 2+2+2 / 4+3 / 3+3+4 / 5+2+5 / 4+4+5 / 3+3+4+4 / 4+4+5+4 / 5+4+4+5 / 5+5+4+5 / 5+5+4+5',
+  MILLWORKS.map((b) => b.mills.map((m) => m.quota).join('+')).join(' | ') === '4 | 2+2 | 2+2+2 | 4+3 | 3+3+4 | 5+2+5 | 4+4+5 | 3+3+4+4 | 4+4+5+4 | 5+4+4+5 | 5+5+4+5 | 5+5+4+5');
+check('deadlines: M1/M2/M4/M5 one past budget (no bite); M3 8/10/12; M6+ staggered so grinding order is a decision',
   MILLWORKS[0].mills[0].deadline === 12
   && MILLWORKS[1].mills.every((m) => m.deadline === 12)
-  && MILLWORKS[2].mills.map((m) => m.deadline).join(',') === '8,10,12',
+  && MILLWORKS[2].mills.map((m) => m.deadline).join(',') === '8,10,12'
+  && MILLWORKS[3].mills.every((m) => m.deadline === 15)
+  && MILLWORKS[4].mills.every((m) => m.deadline === 16)
+  && MILLWORKS[5].mills.map((m) => m.deadline).join(',') === '10,9,13'
+  && MILLWORKS[6].mills.map((m) => m.deadline).join(',') === '14,10,11'
+  && MILLWORKS[7].mills.map((m) => m.deadline).join(',') === '10,6,14,15'
+  && MILLWORKS[8].mills.map((m) => m.deadline).join(',') === '12,7,13,16'
+  && MILLWORKS[9].mills.map((m) => m.deadline).join(',') === '13,7,14,17'
+  && MILLWORKS[10].mills.map((m) => m.deadline).join(',') === '14,8,15,18'
+  && MILLWORKS[11].mills.map((m) => m.deadline).join(',') === '13,15,16,19',
   MILLWORKS.map((b) => b.mills.map((m) => m.deadline).join(',')).join(' | '));
-check('M3 carries 1 spare gear in inventory', MILLWORKS[2].inventory === 1 && MILLWORKS[0].inventory === 0 && MILLWORKS[1].inventory === 0);
+check('spare-gear inventory 0/0/1/0/0/1/1/1/1/1/0/1 (M11 carries none — its gear roves the works)',
+  MILLWORKS.map((b) => b.inventory).join(',') === '0,0,1,0,0,1,1,1,1,1,0,1',
+  MILLWORKS.map((b) => b.inventory).join(','));
 check('every millwork starts unwon (no free win)',
   MILLWORKS.every((b) => { const r = createRun(b); return r.phase === 'playing' && r.flour.every((f) => f === 0); }));
 check('parPath length matches parActions on every millwork',
@@ -65,8 +76,8 @@ for (const board of MILLWORKS) {
     `phase=${run.phase} turn=${run.turn}`);
   check(`M${board.id} par replay ranks S`, rankFor(run) === 'S', rankFor(run));
 }
-check('scores at par are 1650/1950/2300', (() => {
-  const want = [1650, 1950, 2300];
+check('scores at par are 1650/1950/2300/2025/2400/2450/2475/2800/2875/2900/2925/2925', (() => {
+  const want = [1650, 1950, 2300, 2025, 2400, 2450, 2475, 2800, 2875, 2900, 2925, 2925];
   return MILLWORKS.every((b, i) => {
     const run = createRun(b);
     for (const m of b.parPath) act(run, m.tool, m.x, m.y);
@@ -113,8 +124,8 @@ const M1 = MILLWORKS[0];
   act(run, 'sluice', 3, 1);
   check('mill not driven while its gear faces sideways',
     millDriven(M1, run.gears, poweredGears(M1, run.gears, run.wheelPowered), 0) === false);
-  check('engaging an undriven stone is denied (unpowered)',
-    act(run, 'engage', 5, 4) === false && run.deniedReason === 'unpowered', run.deniedReason);
+  check('engaging an undriven stone is denied (nofacing — the gear stands powered but faces away)',
+    act(run, 'engage', 5, 4) === false && run.deniedReason === 'nofacing', run.deniedReason);
   act(run, 'rotate', 5, 3);
   check('rotating the last gear to NS drives the stone below',
     millDriven(M1, run.gears, poweredGears(M1, run.gears, run.wheelPowered), 0) === true);
@@ -268,7 +279,7 @@ const M1 = MILLWORKS[0];
     ['rotate', 1, 1, 'nogear'], ['take', 1, 1, 'nogear'],
     ['place', 1, 1, 'occupied'], // M1 has no spare gears and no mounts
     ['sluice', 1, 1, 'nosluice'], ['engage', 1, 1, 'nomill'],
-    ['engage', 5, 4, 'unpowered'], // wheel off, gear sideways
+    ['engage', 5, 4, 'nowater'], // wheel off, gear sideways
   ];
   for (const [tool, x, y, want] of cases) {
     check(`denial ${tool}(${x},${y}) -> ${want}`,
@@ -298,7 +309,19 @@ const M1 = MILLWORKS[0];
 check('denial helpers agree with act (legalActions non-empty at start)',
   legalActions(M1, createRun(M1)).length > 0
   && rotateDenial(M1, createRun(M1).gears, new Set(), [false], [0], 5, 3) === null
-  && engageDenial(M1, createRun(M1).gears, new Set(), [false], [0], false, 5, 4) === 'unpowered');
+  && engageDenial(M1, createRun(M1).gears, new Set(), [false], [0], false, 5, 4) === 'nowater');
+{
+  // ENGAGE denial split (M2): nowater / nopower / nofacing.
+  const board = MILLWORKS[2]; // M3: West stone has no adjacent gear at all
+  const run = createRun(board);
+  check('engaging a stone with the wheel off is denied (nowater)',
+    act(run, 'engage', 7, 3) === false && run.deniedReason === 'nowater', run.deniedReason);
+  act(run, 'sluice', 3, 1); // wheel on
+  check('engaging a stone with no adjacent powered gear is denied (nopower)',
+    act(run, 'engage', 7, 3) === false && run.deniedReason === 'nopower', run.deniedReason);
+  check('engaging a stone whose powered gear faces away is denied (nofacing)',
+    act(run, 'engage', 6, 3) === false && run.deniedReason === 'nofacing', run.deniedReason);
+}
 
 // --- win / lose ------------------------------------------------------------------
 {

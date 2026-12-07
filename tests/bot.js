@@ -186,6 +186,10 @@ for (const board of MILLWORKS) {
   const e = playBot(m3, eagerBotFactory());
   check('M3 pressure-blind eager bot loses (stall)',
     e.phase === 'lost' && e.failReason === 'stall', `${e.phase}/${e.failReason} turn=${e.turn}`);
+  const m11 = MILLWORKS.find((b) => b.id === 11);
+  const e11 = playBot(m11, eagerBotFactory());
+  check('M11 pressure-blind eager bot loses (stall)',
+    e11.phase === 'lost' && e11.failReason === 'stall', `${e11.phase}/${e11.failReason} turn=${e11.turn}`);
   // The pressure system itself is proven in smoke.js (synthetic
   // Stall Lab + the pressure-wasteful M3 line); the relaxed
   // ignorePressure solver is not a screen — its optimum coincides
