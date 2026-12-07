@@ -17,7 +17,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Millwright ' + VERSION);
-check('version is 0.2.0 (M2 millwork craft)', VERSION === '0.2.0', VERSION);
+check('version is 0.3.0 (M3 feel & juice)', VERSION === '0.3.0', VERSION);
 check('save key is millwright-save-v1', SAVE_KEY === 'millwright-save-v1', SAVE_KEY);
 check('tools are rotate+place+take+sluice+engage+wait', TOOLS.join(',') === 'rotate,place,take,sluice,engage,wait', TOOLS.join(','));
 check('pond cap 3, flood loss 3, stall loss 2, max supply 2',

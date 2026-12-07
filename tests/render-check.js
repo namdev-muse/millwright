@@ -1,6 +1,6 @@
-// Millwright v0.1.0 — headless browser render check.
+// Millwright v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
-// and asserts the M1 build by hook and by eye:
+// and asserts the M3 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the demo millwright replays
 //     the solver route behind the panels), with the version readable,
 //     no engine text, one clear primary Play action, 3 millworks
@@ -18,6 +18,13 @@
 //   - restart (R) resets; pause focuses Resume; Enter resumes
 //   - budget fail: wasting turns ends the run with a summary
 //   - ?mill=2 jumps straight in; ?unlock=1 unlocks all cards
+//   - the M3 feedback audit: every event kind (rotate/place/take/
+//     sluiceOpen/sluiceShut/engage/disengage/wait/grind/order/denied/
+//     flood/stall/late/clear/fail/restart) fires its bundle (sound +
+//     particles + shake + flash + pop where the tier calls for it);
+//     the flood counter lives in the header; the flood toast clears
+//     promptly after the drain opens and never survives a screen
+//     change; music lifts as orders fill (voices 1 -> 2 -> 3)
 //   - accessibility toggles (shake/flash/music/text/contrast) apply
 //     and persist; portrait layout fits with the HUD visible
 //   - zero console errors and zero page errors
@@ -205,10 +212,10 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Millwright v0\.2\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Millwright v0\.3\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|webgl/i.test(menuText.replace(/needs WebGL/i, '')));
   check('menu lists 12 millworks (M2)', await page.evaluate(() => window.__mill.millworks().length === 12));
-  check('hook reports version 0.2.0', await page.evaluate(() => window.__mill.version === '0.2.0'));
+  check('hook reports version 0.3.0', await page.evaluate(() => window.__mill.version === '0.3.0'));
   check('hook certifies pars 6/6/8/9/10/11/12/13/14/15/16/17 + budgets 11/11/13/14/15/16/17/18/19/20/21/22', await page.evaluate(() => {
     const bs = window.__mill.millworks();
     return bs.length === 12
@@ -373,7 +380,159 @@ try {
     /Order schedule.*locked|M4/i.test(document.getElementById('hud-toast').textContent)),
     await page.evaluate(() => document.getElementById('hud-toast').textContent));
 
+  // --- M3 feel & juice: every event fires its feedback bundle -------
+  // Replay millwork 3's par path through the public acts and sample
+  // the fx counters + live particles after each act: sluiceOpen,
+  // engage, rotate, place, wait, grind, order-filled, and the music
+  // lifting as orders fill. (Clear/fail/restart bundles are asserted
+  // at their own sites below.)
+  const M3_PATH = [
+    { tool: 'sluice', x: 3, y: 1 }, { tool: 'engage', x: 5, y: 4 },
+    { tool: 'sluice', x: 2, y: 2 }, { tool: 'rotate', x: 6, y: 2 },
+    { tool: 'engage', x: 6, y: 3 }, { tool: 'place', x: 7, y: 2 },
+    { tool: 'engage', x: 7, y: 3 }, { tool: 'wait' },
+  ];
+  const m3base = await page.evaluate(() => window.__mill.feel().fxCounts);
+  await page.evaluate(() => window.__mill.startMillwork(3));
+  check('flood counter starts 0/3 in the header', await page.evaluate(() =>
+    document.getElementById('hud-flood-count').textContent === '0/3'));
+  const m3snaps = [];
+  for (const mv of M3_PATH) {
+    // Act + snapshot in ONE evaluate: trauma decays in real time and
+    // particles live <1s, so a second round-trip could read them dead.
+    m3snaps.push(await page.evaluate((m) => {
+      window.__mill.act(m.tool, m.x, m.y);
+      const f = window.__mill.feel();
+      return { counts: f.fxCounts, flour: f.flourAlive, splash: f.splashAlive, trauma: f.trauma, audio: window.__mill.audio() };
+    }, mv));
+  }
+  const m3end = await page.evaluate(() => window.__mill.info());
+  const d = (k) => (m3snaps[7].counts[k] || 0) - (m3base[k] || 0);
+  check('M3 par path wins at par 8 through the public acts', m3end.run.phase === 'won' && m3end.turn === 8, JSON.stringify(m3end));
+  check('action bundles fire (sluiceOpen/engage/rotate/place/wait counters)',
+    d('sluiceOpen') === 2 && d('engage') === 3 && d('rotate') === 1 && d('place') === 1 && d('wait') === 1,
+    JSON.stringify(m3snaps[7].counts));
+  check('grind bundle fires on grinding ticks', d('grind') >= 5, JSON.stringify(m3snaps[7].counts));
+  check('order-filled bundle fires once per completed mill (3)', d('order') === 3, JSON.stringify(m3snaps[7].counts));
+  check('particles spawn live (flour on grind, splash on sluice)',
+    m3snaps.some((s) => s.flour >= 1) && m3snaps.some((s) => s.splash >= 1),
+    JSON.stringify(m3snaps.map((s) => [s.flour, s.splash])));
+  check('shake lands (trauma > 0 after acts)', m3snaps.some((s) => s.trauma > 0.02), JSON.stringify(m3snaps.map((s) => s.trauma)));
+  check('music lifts with orders filled (voices 1 -> 2 -> 3)',
+    m3snaps[2].audio.voices >= 2 && m3snaps[7].audio.voices === 3 && m3snaps[7].audio.frac === 1,
+    JSON.stringify(m3snaps.map((s) => s.audio)));
+
+  // Take / disengage / sluice-shut bundles on a fresh millwork 3.
+  // The drain opens FIRST: with it shut, six ticks flood the pit
+  // (pond 1 -> flood 3 on the fifth tick) and the run ends before
+  // the shut act — that exact sequencing bug failed this check on
+  // the first M3 render-check run.
+  const b2 = await page.evaluate(() => window.__mill.feel().fxCounts);
+  await page.evaluate(() => window.__mill.startMillwork(3));
+  await page.evaluate(() => {
+    window.__mill.act('sluice', 2, 2); // drain open (pond drains)
+    window.__mill.act('place', 7, 2);
+    window.__mill.act('take', 7, 2);
+    window.__mill.act('sluice', 3, 1); // wheel on
+    window.__mill.act('engage', 5, 4); // engage middle
+    window.__mill.act('engage', 5, 4); // disengage middle
+    window.__mill.act('sluice', 3, 1); // shut the wheel sluice
+  });
+  const afterTake = await page.evaluate(() => window.__mill.feel().fxCounts);
+  // Null-safe deltas: feel() spreads fxCounts, and a kind that never
+  // fired has no key at all — a bare subtraction would be NaN.
+  const d2 = (k) => (afterTake[k] || 0) - (b2[k] || 0);
+  check('take / disengage / sluiceShut bundles fire',
+    d2('place') === 1 && d2('take') === 1 && d2('engage') === 1 && d2('disengage') === 1
+    && d2('sluiceOpen') === 2 && d2('sluiceShut') === 1, JSON.stringify(afterTake));
+
+  // Clash denial names its reason in the toast, free of charge.
+  await page.evaluate(() => { window.__mill.startMillwork(3); window.__mill.act('sluice', 3, 1); window.__mill.act('engage', 5, 4); });
+  const clash = await page.evaluate(() => {
+    const ok = window.__mill.act('rotate', 5, 3);
+    return { ok, turn: window.__mill.info().turn, toast: document.getElementById('hud-toast').textContent, lastDenied: window.__mill.feel().lastDenied };
+  });
+  check('rotating a driving gear mid-order is denied as clash (toast names it)',
+    clash.ok === false && clash.turn === 2 && clash.lastDenied === 'clash' && /break the drive/i.test(clash.toast), JSON.stringify(clash));
+
+  // Flood: bundle + header counter + toast lifecycle (M3 sticky fix).
+  const fb = await page.evaluate(() => window.__mill.feel().fxCounts);
+  await page.evaluate(() => window.__mill.startMillwork(1));
+  await page.evaluate(() => { window.__mill.act('sluice', 3, 1); window.__mill.act('wait'); window.__mill.act('wait'); });
+  const flooded = await page.evaluate(() => ({
+    info: window.__mill.info(), feel: window.__mill.feel(),
+    toast: document.getElementById('hud-toast').textContent,
+    floodCount: document.getElementById('hud-flood-count').textContent,
+  }));
+  check('flood tick fires the flood bundle + header counter 1/3',
+    flooded.info.flood === 1 && flooded.feel.fxCounts.flood - fb.flood === 1
+    && /pit floods/i.test(flooded.toast) && flooded.floodCount === '1/3', JSON.stringify(flooded));
+  await page.evaluate(() => { window.__mill.act('sluice', 2, 3); window.__mill.act('wait'); });
+  const toastGone = await page.waitForFunction(() =>
+    document.getElementById('hud-toast').classList.contains('hidden'), null, { timeout: 15000 })
+    .then(() => true).catch(() => false);
+  check('flood toast clears promptly after the drain opens (no linger)', toastGone);
+  // A toast never survives a screen change (M2 report): flood again,
+  // then pause + quit to menu + millworks list — toast stays hidden.
+  await page.evaluate(() => { window.__mill.act('sluice', 2, 3); window.__mill.act('wait'); window.__mill.act('wait'); });
+  const toastBack = await page.evaluate(() => ({
+    flood: window.__mill.info().flood, hidden: document.getElementById('hud-toast').classList.contains('hidden'),
+  }));
+  await page.evaluate(() => document.getElementById('btn-pause').click());
+  const toastOnPause = await page.evaluate(() => document.getElementById('hud-toast').classList.contains('hidden'));
+  await page.evaluate(() => document.getElementById('btn-quit').click());
+  await page.waitForTimeout(400);
+  const toastOnMenu = await page.evaluate(() => document.getElementById('hud-toast').classList.contains('hidden'));
+  await page.evaluate(() => document.getElementById('btn-millworks').click());
+  await page.waitForTimeout(400);
+  const toastOnList = await page.evaluate(() => document.getElementById('hud-toast').classList.contains('hidden'));
+  await page.evaluate(() => document.getElementById('btn-millworks-back').click());
+  check('flood toast never survives onto pause/menu/millworks screens',
+    toastBack.flood >= 1 && !toastBack.hidden && toastOnPause && toastOnMenu && toastOnList,
+    JSON.stringify({ toastBack, toastOnPause, toastOnMenu, toastOnList }));
+
+  // 'flooded' denial: flood 2 with the wheel sluice shut.
+  await page.evaluate(() => { window.__mill.startMillwork(1); for (let i = 0; i < 4; i++) window.__mill.act('wait'); });
+  const floodedDenial = await page.evaluate(() => {
+    const ok = window.__mill.act('sluice', 3, 1);
+    return { ok, turn: window.__mill.info().turn, flood: window.__mill.info().flood, toast: document.getElementById('hud-toast').textContent, lastDenied: window.__mill.feel().lastDenied };
+  });
+  check('opening a wheel sluice at flood 2 is denied as flooded (free)',
+    floodedDenial.ok === false && floodedDenial.turn === 4 && floodedDenial.flood === 2
+    && floodedDenial.lastDenied === 'flooded' && /nearly flooded/i.test(floodedDenial.toast), JSON.stringify(floodedDenial));
+
+  // Stall: two mills grinding at supply 1 (drain open) overdraws.
+  const sb = await page.evaluate(() => window.__mill.feel().fxCounts);
+  await page.evaluate(() => window.__mill.startMillwork(3));
+  await page.evaluate(() => {
+    window.__mill.act('sluice', 3, 1); // wheel on
+    window.__mill.act('sluice', 2, 2); // drain open, supply 1
+    window.__mill.act('rotate', 6, 2); // north driven
+    window.__mill.act('engage', 6, 3); // north 1/2
+    window.__mill.act('engage', 5, 4); // middle joins: demand 2 > 1
+  });
+  const stalled = await page.evaluate(() => ({
+    info: window.__mill.info(), feel: window.__mill.feel(), toast: document.getElementById('hud-toast').textContent,
+  }));
+  check('overdraw stalls the wheel (stall bundle, nothing grinds)',
+    stalled.info.stall === 1 && stalled.feel.fxCounts.stall - sb.stall === 1
+    && stalled.info.flour[0] === 1 && stalled.info.flour[1] === 0 && /stalls/i.test(stalled.toast), JSON.stringify(stalled));
+
+  // Late: drain open, waste turns to the north stone's deadline.
+  const lb = await page.evaluate(() => window.__mill.feel().fxCounts);
+  await page.evaluate(() => { window.__mill.startMillwork(3); window.__mill.act('sluice', 2, 2); for (let i = 0; i < 7; i++) window.__mill.act('wait'); });
+  const late = await page.evaluate(() => ({
+    info: window.__mill.info(), feel: window.__mill.feel(),
+    toast: document.getElementById('hud-toast').textContent,
+    title: document.getElementById('gameover-title').textContent,
+  }));
+  check('missed deadline fires the late bundle (and no double fail)',
+    late.info.run.phase === 'lost' && late.info.failReason === 'late'
+    && late.feel.fxCounts.late - lb.late === 1 && late.feel.fxCounts.fail - lb.fail === 0
+    && /went late/i.test(late.toast) && /An Order Went Late/.test(late.title), JSON.stringify(late));
+
   // Autopilot clears millwork 1 at exactly par; save + unlock land.
+  const clearBase = await page.evaluate(() => window.__mill.feel().fxCounts.clear);
   await page.evaluate(() => { window.__mill.autopilot(1); });
   await page.waitForFunction(() => window.__mill.state.phase === 'complete', null, { timeout: 240000 });
   const done = await page.evaluate(() => ({
@@ -391,9 +550,10 @@ try {
   check('complete screen shows score 1650 + parts + RANK S',
     /Score 1650/.test(done.score) && /Clear 1000/.test(done.parts) && /RANK S/.test(done.rank) && /First Light Filled/.test(done.title),
     JSON.stringify(done));
-  check('best score saved + millwork 2 unlocked (persisted)',
-    done.best && done.best.score === 1650 && done.unlocked === 2 && done.stored.best && done.stored.best[1].score === 1650,
+  check('best score saved + millwork 4 unlocked (M3 replay unlocked it first)',
+    done.best && done.best.score === 1650 && done.unlocked === 4 && done.stored.best && done.stored.best[1].score === 1650,
     JSON.stringify({ best: done.best, unlocked: done.unlocked }));
+  check('clear bundle fires on the win (large tier)', await page.evaluate((b) => window.__mill.feel().fxCounts.clear - b === 1, clearBase));
   await shot(page, 'complete-1280x720.png');
 
   // Restart (R) + pause/resume. DOM click (not a pointer click): the
@@ -406,8 +566,10 @@ try {
   await page.evaluate(() => document.getElementById('btn-replay').click());
   await page.waitForFunction(() => window.__mill.state.phase === 'playing', null, { timeout: 5000 });
   await page.evaluate(() => window.__mill.act('wait'));
+  const restartBase = await page.evaluate(() => window.__mill.feel().fxCounts.restart);
   await page.keyboard.press('r');
   check('R restarts the millwork (turn 0)', await page.evaluate(() => window.__mill.info().turn === 0));
+  check('restart bundle fires on R', await page.evaluate((b) => window.__mill.feel().fxCounts.restart - b === 1, restartBase));
   await page.keyboard.press('p');
   await page.waitForFunction(() => window.__mill.state.phase === 'pause', null, { timeout: 5000 });
   let pauseFocused = true;
@@ -424,6 +586,7 @@ try {
   check('Enter resumes from pause', true);
 
   // Budget fail: open the drain, then waste every remaining turn.
+  const failBase = await page.evaluate(() => window.__mill.feel().fxCounts.fail);
   await page.evaluate(() => {
     window.__mill.startMillwork(1);
     window.__mill.act('sluice', 2, 3);
@@ -434,6 +597,7 @@ try {
     /Budget Ran Out/.test(document.getElementById('gameover-title').textContent)
     && /turn budget ran out/.test(document.getElementById('gameover-detail').textContent)),
     await page.evaluate(() => document.getElementById('gameover-detail').textContent));
+  check('fail bundle fires on the budget loss', await page.evaluate((b) => window.__mill.feel().fxCounts.fail - b === 1, failBase));
   await shot(page, 'gameover-1280x720.png');
 
   // Deep links.
