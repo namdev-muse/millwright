@@ -1,4 +1,4 @@
-// Millwright v0.1.0 — Three.js presentation layer.
+// Millwright v0.2.0 — Three.js presentation layer.
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 //
@@ -97,7 +97,9 @@ const DENIED_TEXT = {
   flooded: 'The pit is nearly flooded — opening that gate would drown the works.',
   nomill: 'No millstone there to engage.',
   done: 'That order is already filled.',
-  unpowered: 'That stone has no drive — mesh a gear to face her first.',
+  nowater: 'The wheel stands still — no water reaches her, so the stone has no drive.',
+  nopower: 'That stone has no drive — no powered gear reaches her. Mesh the train to her first.',
+  nofacing: 'A gear stands beside her, but none faces the stone — turn one to face her.',
 };
 const DENIED_TOOL_TEXT = {
   gear: {
@@ -180,7 +182,9 @@ const SFX = {
   'denied-empty'() { tone(147, 0.16, 'square', 0.12, 110); },
   'denied-nosluice'() { noiseBurst(0.2, 0.08, 1400); },
   'denied-flooded'() { noiseBurst(0.3, 0.16, 600); tone(110, 0.2, 'sawtooth', 0.12, 70); },
-  'denied-unpowered'() { tone(220, 0.14, 'triangle', 0.1, 185); noiseBurst(0.1, 0.08, 500, 0.05); },
+  'denied-nowater'() { tone(220, 0.14, 'triangle', 0.1, 185); noiseBurst(0.1, 0.08, 500, 0.05); },
+  'denied-nopower'() { tone(196, 0.14, 'triangle', 0.1, 165); noiseBurst(0.1, 0.08, 450, 0.05); },
+  'denied-nofacing'() { tone(247, 0.14, 'triangle', 0.1, 208); noiseBurst(0.1, 0.08, 550, 0.05); },
   'denied-done'() { tone(392, 0.14, 'sine', 0.1, 330); },
   flood() { noiseBurst(0.5, 0.2, 800); tone(98, 0.5, 'sawtooth', 0.12, 55); noiseBurst(0.4, 0.14, 300, 0.15); },
   stall() { tone(160, 0.4, 'sawtooth', 0.14, 70); noiseBurst(0.3, 0.12, 400); },
@@ -542,10 +546,10 @@ function initThree() {
   hoverRing.visible = false;
   scene.add(hoverRing);
   cursorBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, 4, 8, 1, true),
+    new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xe8c878, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
   );
-  cursorBeam.position.y = 2;
+  cursorBeam.position.y = 0.8;
   cursorBeam.visible = false;
   scene.add(cursorBeam);
   // Denial marker: amber X flashed at a refused cell.
@@ -1097,12 +1101,13 @@ function cellStateText(run, x, y) {
   const board = run.board;
   if (x < 0 || y < 0 || x >= board.cols || y >= board.rows) return 'Off the millworks';
   const t = board.terrain[y * board.cols + x];
-  const name = {
+  let name = {
     wall: 'Stone wall', floor: 'Timber floor', channel: 'Channel',
     headrace: 'Headrace', wheel: 'Waterwheel', spillway: 'Spillway',
     mill: 'Millstone', gear: 'Gear', slot: 'Empty gear mount', sluice: 'Sluice gate',
   }[t] || t;
   const g = run.gears.find((gg) => gg.x === x && gg.y === y);
+  if (g) name = 'Gear'; // a placed gear owns its mount — never "Empty" once filled
   if (g) {
     const powered = poweredGears(board, run.gears, run.wheelPowered);
     return `${name} — ${g.axis === 'NS' ? 'facing north-south' : 'facing east-west'}${powered.has(`${x},${y}`) ? ', turning' : ', still'}`;
@@ -1624,7 +1629,7 @@ function animate(now) {
     const w = cellToWorld(state.run.board, state.cursor.x, state.cursor.y);
     cursorRing.position.set(w.x, 0.06, w.z);
     cursorRing.visible = true;
-    cursorBeam.position.set(w.x, 2, w.z);
+    cursorBeam.position.set(w.x, 0.8, w.z);
     cursorBeam.visible = true;
   } else if (cursorRing) {
     cursorRing.visible = false;

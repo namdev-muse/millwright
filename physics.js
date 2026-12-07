@@ -63,7 +63,7 @@
 // deadline-blind / pressure-wasteful) must fail late millworks —
 // proven on synthetic boards in the tests.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const SAVE_KEY = 'millwright-save-v1';
 
 export const TOOLS = ['rotate', 'place', 'take', 'sluice', 'engage', 'wait'];
@@ -162,7 +162,7 @@ export const MILLWORKS = [
   parseMillwork({
     id: 1,
     name: 'First Light',
-    hint: 'The pond is half-full and the drain sluice stands shut — water in needs water out. The wheel turns three gears to reach the stone, but only the last gear faces her. Open the drain, then the headrace sluice, turn the last gear to face the stone, engage her, and grind.',
+    hint: 'The pond stands a third full and the drain sluice stands shut — water in needs water out. The wheel turns three gears to reach the stone, but only the last gear faces her. Open the drain, then the headrace sluice, turn the last gear to face the stone, then tap the millstone herself to engage her, and grind.',
     map: [
       '##########',
       '#H~sW....#',
@@ -228,6 +228,276 @@ export const MILLWORKS = [
       { tool: 'sluice', x: 2, y: 2 }, { tool: 'rotate', x: 6, y: 2 },
       { tool: 'engage', x: 6, y: 3 }, { tool: 'place', x: 7, y: 2 },
       { tool: 'engage', x: 7, y: 3 }, { tool: 'wait' },
+    ],
+  }),
+  parseMillwork({
+    id: 4,
+    name: 'First Shift',
+    hint: 'Two stones now, and the east order is the bigger one — the east stone must finish first, or the south stone never gets her turn.',
+    map: [
+      '##########',
+      '#H~s~W...#',
+      '#.~..|-..#',
+      '#.d=..-M.#',
+      '#.....M..#',
+      '#........#',
+      '##########',
+    ],
+    mills: [
+      { x: 7, y: 3, quota: 4, deadline: 15, name: 'East Stone' },
+      { x: 6, y: 4, quota: 3, deadline: 15, name: 'South Stone' },
+    ],
+    budget: 14, parActions: 9,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'engage', x: 7, y: 3 },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'wait' }, { tool: 'wait' },
+      { tool: 'rotate', x: 6, y: 3 }, { tool: 'engage', x: 6, y: 4 }, { tool: 'wait' },
+      { tool: 'wait' }
+    ],
+  }),
+  parseMillwork({
+    id: 5,
+    name: 'Long Reach',
+    hint: 'Three stones on one long train — the north stone sits above the third gear, and the train only reaches her when that gear faces up.',
+    map: [
+      '###########',
+      '#H~s~W.M..#',
+      '#.~..|--..#',
+      '#.d=...-M.#',
+      '#......M..#',
+      '#.........#',
+      '###########',
+    ],
+    mills: [
+      { x: 7, y: 1, quota: 3, deadline: 16, name: 'North Stone' },
+      { x: 8, y: 3, quota: 3, deadline: 16, name: 'East Stone' },
+      { x: 7, y: 4, quota: 4, deadline: 16, name: 'South Stone' },
+    ],
+    budget: 15, parActions: 10,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'engage', x: 8, y: 3 },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'rotate', x: 7, y: 2 },
+      { tool: 'rotate', x: 7, y: 3 }, { tool: 'engage', x: 7, y: 4 },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'engage', x: 7, y: 1 }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 3 }
+    ],
+  }),
+  parseMillwork({
+    id: 6,
+    name: 'Three Stones, One Clock',
+    hint: 'Three stones, three deadlines, and the middle stone is due first — the order you grind them in is the puzzle now.',
+    map: [
+      '###########',
+      '#H~s~W....#',
+      '#.d..|-o..#',
+      '#.=..|MM..#',
+      '#....M....#',
+      '#.........#',
+      '###########',
+    ],
+    mills: [
+      { x: 6, y: 3, quota: 5, deadline: 10, name: 'North Stone' },
+      { x: 5, y: 4, quota: 2, deadline: 9, name: 'Middle Stone' },
+      { x: 7, y: 3, quota: 5, deadline: 13, name: 'West Stone' },
+    ],
+    inventory: 1,
+    budget: 16, parActions: 11,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'rotate', x: 6, y: 2 },
+      { tool: 'engage', x: 6, y: 3 }, { tool: 'sluice', x: 2, y: 2 },
+      { tool: 'place', x: 7, y: 2 }, { tool: 'sluice', x: 2, y: 2 },
+      { tool: 'engage', x: 7, y: 3 }, { tool: 'engage', x: 5, y: 4 }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'wait' }
+    ],
+  }),
+  parseMillwork({
+    id: 7,
+    name: 'Millrace Bend',
+    hint: 'The race bends around the yard and the yard stone has no driver at all — a spare gear from the rack is the only way to reach her.',
+    map: [
+      '###########',
+      '#H~~~.....#',
+      '#.~.~sW...#',
+      '#.d=..-|M.#',
+      '#.....Mo..#',
+      '#......M..#',
+      '#.........#',
+      '###########',
+    ],
+    mills: [
+      { x: 8, y: 3, quota: 4, deadline: 14, name: 'East Stone' },
+      { x: 6, y: 4, quota: 4, deadline: 10, name: 'Middle Stone' },
+      { x: 7, y: 5, quota: 5, deadline: 11, name: 'Yard Stone' },
+    ],
+    inventory: 1,
+    budget: 17, parActions: 12,
+    parPath: [
+      { tool: 'sluice', x: 5, y: 2 }, { tool: 'sluice', x: 2, y: 3 },
+      { tool: 'rotate', x: 6, y: 3 }, { tool: 'engage', x: 6, y: 4 },
+      { tool: 'place', x: 7, y: 4 }, { tool: 'engage', x: 7, y: 5 },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'rotate', x: 7, y: 3 },
+      { tool: 'engage', x: 8, y: 3 }, { tool: 'wait' }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 3 }
+    ],
+  }),
+  parseMillwork({
+    id: 8,
+    name: 'Four Hands',
+    hint: 'Four stones and one wheel — two can grind at full pressure, never three, and the last stone on the board is due before the budget runs out.',
+    map: [
+      '###########',
+      '#H~s~W....#',
+      '#.d..|M...#',
+      '#.=..|-M..#',
+      '#....|M...#',
+      '#....oM...#',
+      '#.........#',
+      '###########',
+    ],
+    mills: [
+      { x: 6, y: 2, quota: 3, deadline: 10, name: 'North Stone' },
+      { x: 7, y: 3, quota: 3, deadline: 6, name: 'East Stone' },
+      { x: 6, y: 4, quota: 4, deadline: 14, name: 'Middle Stone' },
+      { x: 6, y: 5, quota: 4, deadline: 15, name: 'Low Stone' },
+    ],
+    inventory: 1,
+    budget: 18, parActions: 13,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'engage', x: 7, y: 3 },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'place', x: 5, y: 5 },
+      { tool: 'rotate', x: 6, y: 3 }, { tool: 'engage', x: 6, y: 2 },
+      { tool: 'rotate', x: 5, y: 5 }, { tool: 'sluice', x: 2, y: 2 },
+      { tool: 'engage', x: 6, y: 4 }, { tool: 'engage', x: 6, y: 5 },
+      { tool: 'rotate', x: 5, y: 4 }, { tool: 'wait' }, { tool: 'sluice', x: 2, y: 2 }
+    ],
+  }),
+  parseMillwork({
+    id: 9,
+    name: 'The Long Grind',
+    hint: 'The orders are heavy and the deadlines are staggered — grind the due stone first, park the rest, and mind the pond while the wheel turns.',
+    map: [
+      '############',
+      '#H~s~W.....#',
+      '#.d..|M....#',
+      '#.=..|-M...#',
+      '#....|M....#',
+      '#....oM....#',
+      '#..........#',
+      '############',
+    ],
+    mills: [
+      { x: 6, y: 2, quota: 4, deadline: 12, name: 'North Stone' },
+      { x: 7, y: 3, quota: 4, deadline: 7, name: 'East Stone' },
+      { x: 6, y: 4, quota: 5, deadline: 13, name: 'Middle Stone' },
+      { x: 6, y: 5, quota: 4, deadline: 16, name: 'Low Stone' },
+    ],
+    inventory: 1,
+    budget: 19, parActions: 14,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'engage', x: 7, y: 3 },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'rotate', x: 5, y: 2 },
+      { tool: 'rotate', x: 5, y: 4 }, { tool: 'engage', x: 6, y: 2 },
+      { tool: 'place', x: 5, y: 5 }, { tool: 'engage', x: 6, y: 4 },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'rotate', x: 5, y: 5 },
+      { tool: 'engage', x: 6, y: 5 }, { tool: 'rotate', x: 6, y: 3 }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 2 }
+    ],
+  }),
+  parseMillwork({
+    id: 10,
+    name: 'Spare Hands',
+    hint: 'Four stones down a long train, and the low stone waits at the bottom of it all — the spare gear is the last thing you place, not the first.',
+    map: [
+      '############',
+      '#H~~~......#',
+      '#.~.~sW....#',
+      '#.d=..|M...#',
+      '#.....|-M..#',
+      '#.....|M...#',
+      '#.....oM...#',
+      '#..........#',
+      '############',
+    ],
+    mills: [
+      { x: 7, y: 3, quota: 5, deadline: 13, name: 'North Stone' },
+      { x: 8, y: 4, quota: 4, deadline: 7, name: 'East Stone' },
+      { x: 7, y: 5, quota: 4, deadline: 14, name: 'Middle Stone' },
+      { x: 7, y: 6, quota: 5, deadline: 17, name: 'Low Stone' },
+    ],
+    inventory: 1,
+    budget: 20, parActions: 15,
+    parPath: [
+      { tool: 'sluice', x: 5, y: 2 }, { tool: 'engage', x: 8, y: 4 },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'rotate', x: 6, y: 3 },
+      { tool: 'rotate', x: 6, y: 5 }, { tool: 'engage', x: 7, y: 3 },
+      { tool: 'place', x: 6, y: 6 }, { tool: 'rotate', x: 6, y: 6 },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'engage', x: 7, y: 5 },
+      { tool: 'engage', x: 7, y: 6 }, { tool: 'rotate', x: 7, y: 4 }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 3 }, { tool: 'wait' }
+    ],
+  }),
+  parseMillwork({
+    id: 11,
+    name: 'The Roving Gear',
+    hint: 'No spare on the rack this time — the gear you need is already on the works, driving nothing. Take it, carry it down the train, and set it where the low stone waits.',
+    map: [
+      '############',
+      '#H~s~W.....#',
+      '#.d..|M.-..#',
+      '#.=..|-M...#',
+      '#....|M....#',
+      '#....oM....#',
+      '#..........#',
+      '############',
+    ],
+    mills: [
+      { x: 6, y: 2, quota: 5, deadline: 14, name: 'North Stone' },
+      { x: 7, y: 3, quota: 5, deadline: 8, name: 'East Stone' },
+      { x: 6, y: 4, quota: 4, deadline: 15, name: 'Middle Stone' },
+      { x: 6, y: 5, quota: 5, deadline: 18, name: 'Low Stone' },
+    ],
+    budget: 21, parActions: 16,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'engage', x: 7, y: 3 },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'rotate', x: 5, y: 2 },
+      { tool: 'rotate', x: 5, y: 4 }, { tool: 'take', x: 8, y: 2 }, { tool: 'engage', x: 6, y: 2 },
+      { tool: 'place', x: 5, y: 5 }, { tool: 'rotate', x: 5, y: 5 },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'engage', x: 6, y: 4 },
+      { tool: 'engage', x: 6, y: 5 }, { tool: 'rotate', x: 6, y: 3 }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'wait' }
+    ],
+  }),
+  parseMillwork({
+    id: 12,
+    name: 'The Full Mill',
+    hint: 'Two gates on the headrace, four stones, four deadlines — the whole millworks at once. Route like the miller: due first, pressure always, waste nothing.',
+    map: [
+      '############',
+      '#H~s~sW....#',
+      '#.d...|M...#',
+      '#.=...|-M..#',
+      '#.....|M...#',
+      '#.....oM...#',
+      '#..........#',
+      '############',
+    ],
+    mills: [
+      { x: 7, y: 2, quota: 5, deadline: 13, name: 'North Stone' },
+      { x: 8, y: 3, quota: 5, deadline: 15, name: 'East Stone' },
+      { x: 7, y: 4, quota: 4, deadline: 16, name: 'Middle Stone' },
+      { x: 7, y: 5, quota: 5, deadline: 19, name: 'Low Stone' },
+    ],
+    inventory: 1,
+    budget: 22, parActions: 17,
+    parPath: [
+      { tool: 'sluice', x: 3, y: 1 }, { tool: 'sluice', x: 5, y: 1 },
+      { tool: 'engage', x: 8, y: 3 }, { tool: 'sluice', x: 2, y: 2 },
+      { tool: 'rotate', x: 6, y: 2 }, { tool: 'rotate', x: 6, y: 4 },
+      { tool: 'place', x: 6, y: 5 }, { tool: 'engage', x: 7, y: 2 },
+      { tool: 'rotate', x: 7, y: 3 }, { tool: 'rotate', x: 6, y: 5 },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'engage', x: 7, y: 4 },
+      { tool: 'engage', x: 7, y: 5 }, { tool: 'wait' }, { tool: 'wait' },
+      { tool: 'sluice', x: 2, y: 2 }, { tool: 'wait' }
     ],
   }),
 ];
@@ -485,7 +755,10 @@ function tick(run) {
 //  place: 'empty' (no spare gear) 'occupied' (not an empty mount)
 //  take: 'nogear' 'clash'
 //  sluice: 'nosluice' 'flooded' (opening a wheel sluice at flood >= 2)
-//  engage: 'nomill' 'done' (order already filled) 'unpowered'
+//  engage: 'nomill' 'done' (order already filled) 'nowater' (wheel
+//    unpowered) 'nopower' (wheel powered, no adjacent powered gear)
+//    'nofacing' (an adjacent powered gear exists but its pin axis
+//    does not point at the millstone)
 export function rotateDenial(board, gears, powered, engaged, flour, x, y) {
   if (!inBounds(board, x, y)) return 'offboard';
   if (!gearAt(gears, x, y)) return 'nogear';
@@ -522,7 +795,18 @@ export function engageDenial(board, gears, powered, engaged, flour, wheelPowered
   if (!m) return 'nomill';
   if (engaged[m.index]) return null; // toggling off is always legal
   if (flour[m.index] >= m.def.quota) return 'done';
-  if (!wheelPowered || !millDriven(board, gears, powered, m.index)) return 'unpowered';
+  if (!wheelPowered) return 'nowater';
+  if (!millDriven(board, gears, powered, m.index)) {
+    // A powered gear stands next to the stone but faces away,
+    // or no powered gear reaches it at all — different faults,
+    // different names (M1 carry-over: the split matters for the
+    // player's next move).
+    const adjacentPowered = DIRS.some((d) => {
+      const g = gearAt(gears, m.def.x + d.dx, m.def.y + d.dy);
+      return g && powered.has(`${g.x},${g.y}`);
+    });
+    return adjacentPowered ? 'nofacing' : 'nopower';
+  }
   return null;
 }
 
