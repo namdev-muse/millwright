@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Millwright — Watermill Gear-Routing Puzzle</title>
+<meta name="description" content="Millwright: a 3D watermill gear-routing puzzle. Route the river through sluices and brass gears to turn the millstones and fill every order before the turn budget runs out — without flooding the wheel pit or stalling the wheel.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="game-container"></div>
+<div id="vignette" class="vignette" aria-hidden="true"></div>
+<div id="hit-flash" class="hit-flash" aria-hidden="true"></div>
+
+<!-- HUD: the turns gauge is the biggest number on screen -->
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <span id="hud-millwork">Millwork 1 — First Light</span>
+    <span id="hud-time">Time 0:00</span>
+    <span id="hud-score">Score 0</span>
+    <span id="hud-actions" class="hud-actions">Turns 0 · par 6</span>
+  </div>
+  <div class="hud-mid">
+    <span id="hud-turns" class="hud-turns" title="Turns remaining">TURNS 11</span>
+    <span id="hud-turns-bar" class="hud-turns-bar" aria-hidden="true"><span id="hud-turns-fill"></span></span>
+    <span id="hud-pond" class="hud-pond" title="Wheel-pit pond — drains through the drain sluice"><span class="hud-pond-label">POND</span><span class="hud-pond-bar" aria-hidden="true"><span id="hud-pond-fill"></span></span><span id="hud-pond-count">1/3</span></span>
+    <span id="hud-pressure" class="hud-pressure" title="Water pressure — supply against the mills' demand"><span class="hud-pressure-label">PRESSURE</span><span id="hud-pressure-count">0/0</span></span>
+    <span id="hud-orders" class="hud-orders" title="Mill orders — flour owed and deadlines"><span class="hud-orders-label">ORDERS</span><span id="hud-orders-pips"></span></span>
+  </div>
+  <div class="hud-right">
+    <span class="tool-group" role="group" aria-label="Millwright tool">
+      <button id="tool-gear" class="tool-btn selected" type="button" aria-pressed="true">⚙ GEAR</button>
+      <button id="tool-rotate" class="tool-btn" type="button" aria-pressed="false">⟳ TURN</button>
+      <button id="tool-sluice" class="tool-btn" type="button" aria-pressed="false">▤ SLUICE</button>
+      <button id="tool-engage" class="tool-btn" type="button" aria-pressed="false">◉ ENGAGE</button>
+      <button id="tool-wait" class="tool-btn wait" type="button" aria-pressed="false">… WAIT</button>
+    </span>
+    <button id="chip-pressure" class="chip locked" type="button" aria-label="Pressure (locked)">? PRESSURE</button>
+    <button id="chip-orders" class="chip locked" type="button" aria-label="Order schedule (locked)">? ORDERS</button>
+    <button id="btn-mute-hud" class="icon-btn" type="button" aria-label="Toggle sound">Sound: On</button>
+    <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game">Pause</button>
+  </div>
+  <p id="hud-hint" class="hud-hint"></p>
+  <p id="hud-cursor" class="hud-cursor" aria-hidden="true"></p>
+</div>
+<div id="hud-toast" class="hud-toast hidden" aria-hidden="true"></div>
+<div id="pops" class="pops" aria-hidden="true"></div>
+<div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- Main menu over the live animated millworks -->
+<div id="menu" class="overlay">
+  <div class="panel panel-menu">
+    <p class="title-rule" aria-hidden="true"><span></span>⚙<span></span></p>
+    <h1>MILLWRIGHT</h1>
+    <p class="title-sub" aria-hidden="true">— route · mesh · grind —</p>
+    <p class="tagline">A riverside millworks at dawn, a river to route, and one millwright with a wrench and a sluice key. Open the sluices, mesh the brass gears, engage the millstones, and fill every order before the turn budget runs out.</p>
+    <p id="webgl-error" class="webgl-error hidden">3D graphics couldn't start in this browser — Millwright needs WebGL. Try a recent Chrome, Edge or Firefox on a device with graphics support.</p>
+    <div class="menu-actions">
+      <button id="btn-play" class="btn primary" type="button">Play</button>
+      <button id="btn-millworks" class="btn" type="button">Millworks</button>
+      <button id="btn-howto" class="btn" type="button">How to Play</button>
+      <button id="btn-settings" class="btn" type="button">Settings</button>
+      <button id="btn-mute-menu" class="btn small" type="button">Sound: On</button>
+      <p id="menu-best" class="menu-best"></p>
+      <p id="menu-version" class="menu-version">Millwright v0.1.0</p>
+    </div>
+  </div>
+</div>
+
+<!-- Millwork select -->
+<div id="millworks" class="overlay hidden">
+  <div class="panel">
+    <h2>Millworks</h2>
+    <div id="millwork-grid" class="track-select" aria-label="All millworks"></div>
+    <p id="millworks-hint" class="set-hint"></p>
+    <button id="btn-millworks-back" class="btn primary" type="button">Back to Menu</button>
+  </div>
+</div>
+
+<!-- How to play -->
+<div id="howto" class="overlay hidden">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <ul class="howto-list">
+      <li><strong>One action per turn.</strong> Pick a tool — <strong>GEAR</strong> places or takes a gear on a mount, <strong>TURN</strong> rotates a gear 90°, <strong>SLUICE</strong> opens or closes a sluice gate, <strong>ENGAGE</strong> engages a millstone — then click a cell, or move the cursor with arrow keys / WASD and press Enter. <strong>WAIT</strong> spends the turn. After your action, the water flows one tick: meshed gears turn, engaged millstones grind when powered.</li>
+      <li><strong>Fill every mill order</strong> — the flour quota on each millstone — inside the turn budget. The wheel pit floods if the pond overflows: three flood marks and the millwork is lost. If too many powered mills draw at once, the wheel stalls: two stalls and the millwork is lost.</li>
+      <li>Water runs from the headrace through open sluices to the wheel. The drain sluice empties the pond — open it before the pit floods. Gears mesh with their neighbours; a millstone grinds only when the gear beside it faces it. Denied actions cost nothing and always name the reason. There is <strong>no suggested gear</strong>: reading the millworks is the skill.</li>
+      <li>Score: 1000 for clearing, 300 per millstone filled, 25 per sack of flour, 50 per turn spare. Best score and rank (S within 1 turn of par · A within 4 · B any other clear) are saved per millwork; clearing unlocks the next. Restart is instant with a fresh millwork — failure is cheap.</li>
+      <li><strong>Pressure:</strong> the headrace flow is finite — the wheel gives 2 pressure with the drain shut, 1 with it open, 0 with the wheel off. Each grinding millstone draws 1. Overdraw stalls the wheel. <strong>Orders:</strong> each millstone carries a deadline in turns — a late order fails the millwork. The pond and the deadlines are the clock.</li>
+    </ul>
+    <h3>Controls</h3>
+    <ul class="howto-list">
+      <li>Click a cell: act with the selected tool &middot; Arrows / WASD: move cursor, Enter: act</li>
+      <li>1: gear &middot; 2: turn &middot; 3: sluice &middot; 4: engage &middot; Space: wait &middot; Tab: next tool &middot; R: restart millwork &middot; P: pause &middot; M: mute &middot; Esc closes a panel</li>
+    </ul>
+    <button id="btn-howto-close" class="btn primary" type="button">Got it</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings" class="overlay hidden">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="slider-row">Volume
+      <input id="volume-range" type="range" min="0" max="100" value="80" aria-label="Volume">
+      <span id="volume-value">80%</span>
+    </label>
+    <label class="slider-row">Screen shake
+      <input id="shake-range" type="range" min="0" max="100" value="100" aria-label="Screen shake strength">
+      <span id="shake-value">100%</span>
+    </label>
+    <label class="toggle-row">Music
+      <input id="music-toggle" type="checkbox" checked aria-label="Music on or off">
+    </label>
+    <label class="toggle-row">Sound effects
+      <input id="sfx-toggle" type="checkbox" checked aria-label="Sound effects on or off">
+    </label>
+    <label class="toggle-row">Reduce flashing
+      <input id="reduce-flashing" type="checkbox" aria-label="Reduce flashing — no bright flashes">
+    </label>
+    <label class="slider-row">Text size
+      <select id="text-size-select" aria-label="Text size">
+        <option value="normal">Normal</option>
+        <option value="large">Large</option>
+        <option value="xlarge">Extra large</option>
+      </select>
+    </label>
+    <label class="toggle-row">High contrast
+      <input id="high-contrast-toggle" type="checkbox" aria-label="High contrast — brighter text and panels">
+    </label>
+    <p id="perf-readout" class="perf-line">Performance: — fps</p>
+    <button id="btn-settings-close" class="btn primary" type="button">Back to Menu</button>
+  </div>
+</div>
+
+<!-- Millwork complete -->
+<div id="complete" class="overlay hidden">
+  <div class="panel">
+    <h2 id="complete-title">Orders Filled</h2>
+    <p id="complete-score" class="big-score">Score 0</p>
+    <p id="complete-parts"></p>
+    <p id="complete-detail"></p>
+    <p id="complete-rank" class="complete-best"></p>
+    <button id="btn-next" class="btn primary" type="button">Next Millwork</button>
+    <button id="btn-replay" class="btn" type="button">Run It Again</button>
+    <button id="btn-menu-complete" class="btn" type="button">Main Menu</button>
+  </div>
+</div>
+
+<!-- Millwork failed -->
+<div id="gameover" class="overlay hidden">
+  <div class="panel">
+    <h2 id="gameover-title">The Wheel Stalled</h2>
+    <p id="gameover-detail"></p>
+    <button id="btn-retry" class="btn primary" type="button">Try Again</button>
+    <button id="btn-menu-gameover" class="btn" type="button">Main Menu</button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button id="btn-resume" class="btn primary" type="button">Resume</button>
+    <button id="btn-restart" class="btn" type="button">Restart Millwork</button>
+    <button id="btn-quit" class="btn" type="button">Quit to Menu</button>
+    <button id="btn-mute-pause" class="btn small" type="button">Sound: On</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
